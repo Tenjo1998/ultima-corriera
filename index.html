@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="Corriera">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#27313a;--ink:#f3f0e6;--hot:#ffb000;--card:#36444f;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#27313a;--ink:#f3f0e6;--hot:#ffb000;--card:#36444f;color-scheme:dark;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 "Avenir Next",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
 canvas{display:block;width:100%;height:100%}
@@ -29,6 +29,7 @@ button b{display:block}
 .lb div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #fff2}
 .lb div:last-child{border:0}
 .lb b{display:inline}
+input{font:inherit;color:var(--ink);background:var(--card);border:0;border-bottom:2px solid var(--hot);border-radius:4px;padding:12px 14px;width:100%;box-sizing:border-box;-webkit-user-select:text;user-select:text;touch-action:auto}
 </style>
 </head>
 <body>
@@ -62,13 +63,17 @@ const SFX={
   over(){snd(200,.6,'sawtooth',.1,.2)}
 };
 function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+const pname=()=>{try{return localStorage.getItem('name')||''}catch(e){return ''}};
+const esc=t=>t.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 function home(){
   run=false;touch=null;S=null;menu.hidden=false;
   menu.innerHTML='<h1>Ultima Corriera</h1><p style="opacity:.7;font-size:14px">Trascina il pollice per muoverti: gli eroi sparano da soli.</p>';
+  const inp=document.createElement('input');inp.maxLength=12;inp.placeholder='Il tuo nome';inp.value=pname();
+  inp.oninput=()=>{try{localStorage.setItem('name',inp.value.trim().slice(0,12))}catch(e){}};menu.append(inp);
   [['Single player','Resisti a round e boss',()=>{mode=false;start()}],['Multiplayer','Battle royale: 4 giocatori in arena (3 rivali controllati dal gioco)',()=>{mode=true;start()}]].forEach(o=>{const b=document.createElement('button');b.innerHTML='<b>'+o[0]+'</b>'+o[1];b.onclick=o[2];menu.append(b)});
   const gt=k=>{try{return +localStorage.getItem(k)||0}catch(e){return 0}};
   const lb=document.createElement('div');lb.className='lb';
-  lb.innerHTML='<h2>CLASSIFICA</h2><div><span>Record round</span><b>'+gt('bestr')+'</b></div><div><span>Record kill</span><b>'+gt('bestk')+'</b></div><div><span>Record tempo</span><b>'+clock(gt('best'))+'</b></div><div><span>Vittorie multiplayer</span><b>'+gt('wins')+'</b></div>';
+  lb.innerHTML='<h2>CLASSIFICA'+(pname()?' · '+esc(pname()):'')+'</h2><div><span>Record round</span><b>'+gt('bestr')+'</b></div><div><span>Record kill</span><b>'+gt('bestk')+'</b></div><div><span>Record tempo</span><b>'+clock(gt('best'))+'</b></div><div><span>Vittorie multiplayer</span><b>'+gt('wins')+'</b></div>';
   menu.append(lb);
 }
 function pause(){
@@ -81,7 +86,7 @@ function show(title,text,opts){
 }
 function resume(){menu.hidden=true;run=true}
 function start(){
-  S={mp:mode,myk:0,pk:0,rv:[],rb:[],x:0,y:0,hp:100,max:100,speed:130,dmg:1,rate:1,magnet:60,shots:1,xp:0,need:5,lv:1,t:0,spawn:0,boss:60,kills:0,dealt:0,bosses:0,taken:[],lh:0,sc:0,s5:0,lc:{has:0,cur:0,cd:20},sct:0,sh:{r:{on:0}},dr:[],dl:0,wv:{lv:0,tm:6},vamp:0,haz:[],bn:0,slow:false,round:1,next:40,z:[],b:[],g:[],p:[],fx:[],eb:[],drop:12,buff:{A:0,U:0,F:0},
+  S={mp:mode,myk:0,pk:0,rv:[],rb:[],x:0,y:0,hp:100,max:100,speed:130,dmg:1,rate:1,magnet:60,shots:1,xp:0,need:5,lv:1,t:0,spawn:0,boss:60,kills:0,rstart:0,dealt:0,bosses:0,taken:[],lh:0,sc:0,s5:0,lc:{has:0,cur:0,cd:20},sct:0,sh:{r:{on:0}},dr:[],dl:0,wv:{lv:0,tm:6},vamp:0,haz:[],bn:0,slow:false,round:1,next:40,z:[],b:[],g:[],p:[],fx:[],eb:[],drop:12,buff:{A:0,U:0,F:0},
   h:[{col:'#ff7a30',cd:0,every:.8,d:13,range:280,n:1,spread:0,seq:true,lines:2}]};
   if(mode){
     const cs=[[-1,-1],[1,-1],[-1,1],[1,1]].sort(()=>Math.random()-.5);
@@ -145,7 +150,7 @@ function end(win){
     title='Sopraffatto';
     head='Round <b>'+S.round+'</b> (record '+rr+'), tempo '+clock(S.t)+' (record '+clock(rec)+')<br>Zombie abbattuti: '+S.kills+' (record '+rk+') · boss sconfitti: '+S.bosses;
   }
-  show(title,head+'<br>Danni dei colpi: '+Math.round(S.dealt)+'<br>Potenziamenti: '+list,[['Rigioca','Nuova partita',start],['Menu principale','Torna alla schermata iniziale',home]]);
+  show(title,(pname()?'<b>'+esc(pname())+'</b><br>':'')+head+'<br>Danni dei colpi: '+Math.round(S.dealt)+'<br>Potenziamenti: '+list,[['Rigioca','Nuova partita',start],['Menu principale','Torna alla schermata iniziale',home]]);
 }
 function zombie(boss){
   const a=Math.random()*7,r=Math.hypot(W,H)/2+30,fast=!boss&&S.round>=2&&Math.random()<.12;
@@ -303,7 +308,7 @@ function step(dt){
     if(d<26){S.xp+=g.v;return false}
     return true;
   });
-  if(S.kills>=S.next&&!S.z.some(z=>z.boss)){S.round++;S.next+=20+40*S.round;if(S.round%2===0)zombie(true)}
+  if(S.kills>=S.next&&!S.z.some(z=>z.boss)){S.rstart=S.next;S.round++;S.next+=20+40*S.round;if(S.round%2===0)zombie(true)}
   if(S.hp<=0)end(false);else if(S.mp&&S.rv.every(r=>r.hp<=0))end(true);else if(S.reward){S.reward=false;bossReward()}else if(S.xp>=S.need)levelUp();
 }
 function dot(px,py,r,col){x.fillStyle=col;x.beginPath();x.arc(px,py,r,0,7);x.fill()}
@@ -330,15 +335,17 @@ function draw(){
   S.b.forEach(b=>dot(b.x+ox,b.y+oy,3,b.col));
   S.rb.forEach(b=>dot(b.x+ox,b.y+oy,3,b.own.col));
   S.rv.forEach(r=>{if(r.hp<=0)return;const px=r.x+ox,py=r.y+oy;dot(px,py,11,r.col);dot(px,py-3,5,'#f3d2b3');x.fillStyle='#0008';x.fillRect(px-16,py-24,32,4);x.fillStyle=r.col;x.fillRect(px-16,py-24,32*Math.max(0,r.hp/r.max),4);x.fillStyle='#f3f0e6';x.font='700 11px system-ui';x.textAlign='center';x.fillText(r.name,px,py-28)});
+  if(S.mp){x.fillStyle='#f3f0e6';x.font='700 11px system-ui';x.textAlign='center';x.fillText(pname()||'Tu',S.x+ox,S.y+oy-24)}
   S.eb.forEach(b=>dot(b.x+ox,b.y+oy,b.boom?10:5,'#ff5a4f'));
   S.fx.forEach(f=>dot(f.x+ox,f.y+oy,(f.r||75)*(1-f.t*2),'#ffb00088'));
   x.textAlign='center';x.font='800 15px system-ui';
   S.p.forEach(p=>{dot(p.x+ox,p.y+oy,14,BONUS[p.k][1]);x.fillStyle='#10181f';x.fillText(p.k,p.x+ox,p.y+oy+5)});
-  Object.keys(S.buff).filter(k=>S.buff[k]>0).forEach((k,i)=>{x.fillStyle=BONUS[k][1];x.fillText(BONUS[k][0]+' '+Math.ceil(S.buff[k])+' s',W/2,82+i*20)});
+  Object.keys(S.buff).filter(k=>S.buff[k]>0).forEach((k,i)=>{x.fillStyle=BONUS[k][1];x.fillText(BONUS[k][0]+' '+Math.ceil(S.buff[k])+' s',W/2,100+i*20)});
   const bar=(y,v,col)=>{x.fillStyle='#0006';x.fillRect(16,y,W-32,8);x.fillStyle=col;x.fillRect(16,y,(W-32)*Math.max(0,Math.min(1,v)),8)};
   bar(12,S.hp/S.max,'#ff5a4f');bar(24,S.xp/S.need,'#8ecbff');
   x.fillStyle='#f3f0e6';x.font='700 18px system-ui';x.textAlign='left';x.fillText('Livello '+S.lv,16,56);
   x.textAlign='right';x.fillText(clock(S.t),W-16,56);x.textAlign='center';x.fillText('Round '+S.round,W/2,56);
+  x.font='700 13px system-ui';x.fillStyle='#cfe8ff';x.fillText(S.kills>=S.next?'Sconfiggi il boss!':(S.kills-S.rstart)+'/'+(S.next-S.rstart),W/2,76);
   S.dr.forEach(q=>{x.fillStyle='#9ad7ff';x.fillRect(q.x+ox-4,q.y+oy-4,8,8)});
   const ring=(r,col)=>{x.strokeStyle=col;x.lineWidth=3;x.beginPath();x.arc(S.x+ox,S.y+oy,r,0,7);x.stroke()};
   if(S.sc>0)ring(20,'#cfe8ff88');if(S.sh.r.on>0)ring(25,'#4aa8ff');if(S.lc.cur>0)ring(30,'#ffb000');
