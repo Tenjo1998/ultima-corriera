@@ -105,7 +105,7 @@ function newPlayer(hi,ex){
 }
 function start(){
   const h0=net.role==='host'?(net.heroes[0]!==undefined?net.heroes[0]:net.hero):0;
-  S=newPlayer(h0,{mp:mode,tot:1,myk:0,pk:0,rv:[],t:0,spawn:0,kills:0,rstart:0,bosses:0,lh:0,haz:[],bn:0,round:1,next:40,z:[],b:[],g:[],p:[],fx:[],eb:[],drop:12});
+  S=newPlayer(h0,{mp:mode,tot:1,myk:0,pk:0,rv:[],t:0,spawn:0,kills:0,rstart:0,bosses:0,lh:0,haz:[],bn:0,round:1,next:40,z:[],b:[],g:[],p:[],fx:[],eb:[],drop:12,zid:0});
   if(mode){
     const hum=net.role==='host'?net.players.length:1;
     const tot=(net.role==='host'&&hum>=2&&!net.fill)?hum:4;
@@ -202,14 +202,14 @@ function zombie(boss){
     const e=Math.random()*4|0,t=(Math.random()*2-1)*ARENA;px=e<2?t:(e===2?-ARENA:ARENA);py=e===0?-ARENA:e===1?ARENA:t;
     if(Math.hypot(px-S.x,py-S.y)>260&&S.rv.every(r=>r.hp<=0||Math.hypot(px-r.x,py-r.y)>260))break;
   }
-  S.z.push({x:px,y:py,hp,r:boss?30:fast?9:12,v:boss?Math.min(96,76+4*S.round):(40+Math.random()*20)*(fast?2.5:1),boss,fast,yellow,shoot,kind:boss?S.bn++%4:-1,cd:boss?2:1,flash:0});
+  S.z.push({id:++S.zid,x:px,y:py,hp,r:boss?30:fast?9:12,v:boss?Math.min(96,76+4*S.round):(40+Math.random()*20)*(fast?2.5:1),boss,fast,yellow,shoot,kind:boss?S.bn++%4:-1,cd:boss?2:1,flash:0});
   if(boss){const b=S.z[S.z.length-1];b.max=hp;b.n=0;b.skills=[b.kind,...[0,1,2,3].filter(k=>k!==b.kind).sort(()=>Math.random()-.5).slice(0,Math.min(3,(S.bn-1)/4|0))];b.cds=b.skills.map((_,i)=>2+i*.4)}
 }
 function bossAttack(z,d,K,k){
   const T=BT||S;
   const ux=(T.x-z.x)/d,uy=(T.y-z.y)/d,R=S.round;
   if(k===0){z.cd=2.5;for(let i=0;i<3;i++)S.haz.push({x:T.x+(i?Math.random()*180-90:0),y:T.y+(i?Math.random()*180-90:0),r:70,t:.8,slow:true,dps:5*K})}
-  else if(k===1){z.cd=2.9;const n=5+(R/3|0);for(let i=0;i<n;i++){const o=i-(n-1)/2;S.z.push({x:z.x+ux*40-uy*o*24,y:z.y+uy*40+ux*o*24,hp:14+R*12,r:9,v:125,fast:true,fly:.3,flash:0})}}
+  else if(k===1){z.cd=2.9;const n=5+(R/3|0);for(let i=0;i<n;i++){const o=i-(n-1)/2;S.z.push({id:++S.zid,x:z.x+ux*40-uy*o*24,y:z.y+uy*40+ux*o*24,hp:14+R*12,r:9,v:125,fast:true,fly:.3,flash:0})}}
   else if(k===2){z.cd=2.1;for(let i=0;i<5;i++)S.haz.push({x:T.x+(i?Math.random()*200-100:0),y:T.y+(i?Math.random()*200-100:0),r:55,t:1.2+i*.15,dmg:12*K,sx:z.x,sy:z.y})}
   else{z.cd=1.9;const a=Math.atan2(uy,ux);for(let i=-2;i<3;i++){const an=a+i*.2;S.eb.push({x:z.x,y:z.y,vx:Math.cos(an)*220,vy:Math.sin(an)*220,life:d/220,boom:14*K})}}
   return z.cd;
@@ -496,40 +496,76 @@ function endCheck(){
   }
   return false;
 }
-function packSnap(){
+function packSnap(rr){
   const ci=c=>{const i=COLS.indexOf(c);return i<0?0:i};
-  const ex=p=>[p.sc,p.s5,p.lc.has,p.lc.cur,Math.ceil(Math.max(0,p.lc.cd)),Math.ceil(Math.max(0,p.sh.r.on)),p.dr.length];
+  const ex=p=>[p.sc,p.s5,p.lc.has,p.lc.cur,Math.ceil(Math.max(0,p.lc.cd)),Math.ceil(Math.max(0,p.sh.r.on)),p.dr.length,Math.round(p.speed)];
   const P=[[0,S.x|0,S.y|0,Math.max(0,S.hp)|0,S.max|0,S.lv,S.xp|0,S.need,(S.hp>0&&!S.ghost)?1:0,net.players[0]||'Host',ex(S)]];
   S.rv.forEach(r=>P.push([r.slot,r.x|0,r.y|0,Math.max(0,r.hp)|0,r.max|0,r.lv,r.xp|0,r.need,r.hp>0?1:0,r.name,ex(r)]));
-  const hs=[],ds=[];
   const all=[];if(!S.ghost&&S.hp>0)all.push(S);S.rv.forEach(r=>{if(r.hp>0)all.push(r)});
-  all.forEach(p=>{p.h.forEach(h=>{if(h.x!==undefined)hs.push([h.x|0,h.y|0,ci(h.col),h.heal?1:0])});p.dr.forEach(q=>ds.push([q.x|0,q.y|0]))});
+  const c=rr.hp>0?rr:(all[0]||rr),cx=c.x,cy=c.y;
+  const near=(x,y,m)=>Math.abs(x-cx)<300+(m||0)&&Math.abs(y-cy)<520+(m||0);
+  const hs=[],ds=[];
+  all.forEach(p=>{const sl=p===S?0:p.slot;p.h.forEach(h=>{if(h.x!==undefined&&near(h.x,h.y,40))hs.push([h.x|0,h.y|0,ci(h.col),h.heal?1:0,sl])});p.dr.forEach(q=>{if(near(q.x,q.y,40))ds.push([q.x|0,q.y|0,sl])})});
   return {tt:S.t,rd:S.round,k:S.kills,nx:S.next,rs:S.rstart,tot:S.tot,P,hs,ds,
-    z:S.z.map(z=>[z.x|0,z.y|0,z.r,(z.boss?1:0)|(z.fast?2:0)|(z.yellow?4:0)|(z.shoot?8:0),z.flash>0?1:0,z.hp|0,(z.max||0)|0,z.kind|0,z.skills?z.skills.join(''):'']),
-    b:S.b.map(b=>[b.x|0,b.y|0,ci(b.col)]),
-    eb:S.eb.map(b=>[b.x|0,b.y|0,b.boom?1:0]),
-    h:S.haz.map(q=>[q.x|0,q.y|0,q.r,+q.t.toFixed(1),q.slow?1:0,q.sx===undefined?null:q.sx|0,q.sy|0]),
-    g:S.g.map(g=>[g.x|0,g.y|0,g.v>1?1:0]),
-    p:S.p.map(p=>[p.x|0,p.y|0,p.k]),
-    f:S.fx.map(f=>[f.x|0,f.y|0,+f.t.toFixed(2),f.r||75])};
+    z:S.z.filter(z=>z.boss||near(z.x,z.y,40)).map(z=>{if(!z.id)z.id=++S.zid;return [z.x|0,z.y|0,z.r,(z.boss?1:0)|(z.fast?2:0)|(z.yellow?4:0)|(z.shoot?8:0),z.flash>0?1:0,z.hp|0,(z.max||0)|0,z.kind|0,z.skills?z.skills.join(''):'',z.id]}),
+    b:S.b.filter(b=>near(b.x,b.y,60)).map(b=>[b.x|0,b.y|0,ci(b.col),Math.round(b.vx),Math.round(b.vy)]),
+    eb:S.eb.filter(b=>near(b.x,b.y,60)).map(b=>[b.x|0,b.y|0,b.boom?1:0,Math.round(b.vx),Math.round(b.vy)]),
+    h:S.haz.filter(q=>near(q.x,q.y,q.r+80)).map(q=>[q.x|0,q.y|0,q.r,+q.t.toFixed(1),q.slow?1:0,q.sx===undefined?null:q.sx|0,q.sy|0]),
+    g:S.g.filter(g=>near(g.x,g.y,30)).map(g=>[g.x|0,g.y|0,g.v>1?1:0]),
+    p:S.p.filter(p=>near(p.x,p.y,30)).map(p=>[p.x|0,p.y|0,p.k]),
+    f:S.fx.filter(f=>near(f.x,f.y,150)).map(f=>[f.x|0,f.y|0,+f.t.toFixed(2),f.r||75])};
+}
+function localMv(){
+  let dx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),dy=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
+  if(touch){dx=(touch.x-touch.ox)/45;dy=(touch.y-touch.oy)/45}
+  const m=Math.max(1,Math.hypot(dx,dy));return {dx:dx/m,dy:dy/m};
 }
 function unpackSnap(d){
   const me=d.P.find(p=>p[0]===net.you)||d.P[0];
-  const alive=d.P.filter(p=>p[8]),cam=me[8]?me:(alive[0]||me),e=me[10]||[0,0,0,0,0,0,0];
-  S={mp:true,tot:d.tot||4,spec:!me[8],x:cam[1],y:cam[2],hp:me[3],max:me[4]||1,xp:me[6],need:me[7]||1,lv:me[5],t:d.tt,round:d.rd,kills:d.k,next:d.nx,rstart:d.rs,
-    rv:d.P.filter(p=>p[0]!==net.you).map(p=>{const q=p[10]||[0,0,0,0,0,0,0];return {slot:p[0],x:p[1],y:p[2],hp:p[8]?Math.max(1,p[3]):0,max:p[4]||1,lv:p[5],name:p[9],col:COLS[p[0]],sc:q[0],lc:{cur:q[3]},sh:{r:{on:q[5]}}}}),
-    z:d.z.map(a=>({x:a[0],y:a[1],r:a[2],boss:!!(a[3]&1),fast:!!(a[3]&2),yellow:!!(a[3]&4),shoot:!!(a[3]&8),flash:a[4],hp:a[5],max:a[6]||1,kind:a[7],skills:a[8]?a[8].split('').map(Number):[]})),
-    b:d.b.map(a=>({x:a[0],y:a[1],col:COLS[a[2]]})),
-    eb:d.eb.map(a=>({x:a[0],y:a[1],boom:a[2]})),
+  const alive=d.P.filter(p=>p[8]),cam=me[8]?me:(alive[0]||me),e=me[10]||[0,0,0,0,0,0,0,130];
+  const zp=net.zp||new Map(),pp=net.pp||new Map();
+  // predizione del proprio movimento
+  net.speed=e[7]||130;
+  if(me[8]){
+    if(!net.pred||Math.hypot(net.pred.x-me[1],net.pred.y-me[2])>100)net.pred={x:me[1],y:me[2]};
+    else{net.pred.x+=(me[1]-net.pred.x)*.06;net.pred.y+=(me[2]-net.pred.y)*.06}
+  }else net.pred=null;
+  net.auth={x:me[1],y:me[2]};
+  const old=S;
+  S={mp:true,tot:d.tot||4,spec:!me[8],x:net.pred?net.pred.x:cam[1],y:net.pred?net.pred.y:cam[2],tx:cam[1],ty:cam[2],hp:me[3],max:me[4]||1,xp:me[6],need:me[7]||1,lv:me[5],t:d.tt,round:d.rd,kills:d.k,next:d.nx,rstart:d.rs,
+    rv:d.P.filter(p=>p[0]!==net.you).map(p=>{const q=p[10]||[0,0,0,0,0,0,0];const o=pp.get(p[0]);return {slot:p[0],x:o?o.x:p[1],y:o?o.y:p[2],tx:p[1],ty:p[2],hp:p[8]?Math.max(1,p[3]):0,max:p[4]||1,lv:p[5],name:p[9],col:COLS[p[0]],sc:q[0],lc:{cur:q[3]},sh:{r:{on:q[5]}}}}),
+    z:d.z.map(a=>{const o=zp.get(a[9]);return {id:a[9],x:o?o.x:a[0],y:o?o.y:a[1],tx:a[0],ty:a[1],r:a[2],boss:!!(a[3]&1),fast:!!(a[3]&2),yellow:!!(a[3]&4),shoot:!!(a[3]&8),flash:a[4],hp:a[5],max:a[6]||1,kind:a[7],skills:a[8]?a[8].split('').map(Number):[]}}),
+    b:d.b.map(a=>({x:a[0],y:a[1],col:COLS[a[2]],vx:a[3]||0,vy:a[4]||0})),
+    eb:d.eb.map(a=>({x:a[0],y:a[1],boom:a[2],vx:a[3]||0,vy:a[4]||0})),
     haz:d.h.map(a=>({x:a[0],y:a[1],r:a[2],t:a[3],slow:!!a[4],sx:a[5]===null?undefined:a[5],sy:a[6]})),
     g:d.g.map(a=>({x:a[0],y:a[1],v:a[2]?20:1})),
     p:d.p.map(a=>({x:a[0],y:a[1],k:a[2]})),
     fx:d.f.map(a=>({x:a[0],y:a[1],t:a[2],r:a[3]})),
-    buff:{A:0,U:0,F:0},h:(d.hs||[]).map(a=>({x:a[0],y:a[1],col:COLS[a[2]],heal:!!a[3]})),dr:(d.ds||[]).map(a=>({x:a[0],y:a[1]})),ndr:e[6],
+    buff:{A:0,U:0,F:0},
+    h:(d.hs||[]).map(a=>({x:a[0],y:a[1],bx:a[0],by:a[1],own:a[4]===net.you,col:COLS[a[2]],heal:!!a[3]})),
+    dr:(d.ds||[]).map(a=>({x:a[0],y:a[1],bx:a[0],by:a[1],own:a[2]===net.you})),ndr:e[6],
     sc:e[0],s5:e[1],lc:{has:e[2],cur:e[3],cd:e[4]},sh:{r:{on:e[5]}}};
 }
+function guestFrame(dt){
+  if(!S||!S.rv||net.role!=='guest')return;
+  const k=1-Math.exp(-dt*22);
+  S.z.forEach(z=>{z.x+=(z.tx-z.x)*k;z.y+=(z.ty-z.y)*k});
+  S.rv.forEach(r=>{r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k});
+  S.b.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt});
+  S.eb.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt});
+  if(net.pred&&!S.spec){
+    const mv=localMv();
+    net.pred.x=Math.max(-ARENA,Math.min(ARENA,net.pred.x+mv.dx*(net.speed||130)*dt));
+    net.pred.y=Math.max(-ARENA,Math.min(ARENA,net.pred.y+mv.dy*(net.speed||130)*dt));
+    S.x=net.pred.x;S.y=net.pred.y;
+    const ox=net.pred.x-net.auth.x,oy=net.pred.y-net.auth.y;
+    S.h.forEach(h=>{if(h.own){h.x=h.bx+ox;h.y=h.by+oy}});
+    S.dr.forEach(q=>{if(q.own){q.x=q.bx+ox;q.y=q.by+oy}});
+  }else{S.x+=(S.tx-S.x)*k;S.y+=(S.ty-S.y)*k}
+  net.zp=new Map(S.z.map(z=>[z.id,z]));net.pp=new Map(S.rv.map(r=>[r.slot,r]));
+}
 function netTick(now){
-  if(net.role==='host'&&net.started&&S&&S.mp&&run&&now-net.last>50){net.last=now;netSend({t:'st',d:packSnap()})}
+  if(net.role==='host'&&net.started&&S&&S.mp&&run&&now-net.last>50&&!(net.ws&&net.ws.bufferedAmount>150000)){net.last=now;for(const r of S.rv)if(r.net)netSend({t:'st',to:r.slot,d:packSnap(r)})}
   if(net.role==='guest'&&net.started&&now-net.last>50){
     net.last=now;
     let dx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),dy=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
@@ -625,7 +661,7 @@ function lobbyView(){
   btn('Esci','',home);
 }
 
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(run)step(dt);draw();netTick(now);requestAnimationFrame(loop)}
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(run)step(dt);guestFrame(dt);draw();netTick(now);requestAnimationFrame(loop)}
 const qr=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 if(/^[A-Z]{4}$/.test(qr))joinScreen(qr);else home();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
