@@ -642,8 +642,8 @@ function guestFrame(dt){
 }
 function cdUpdate(){const e=document.getElementById('cd');if(e&&S&&S.inter)e.textContent=S.inter.left}
 function netTick(now){
-  if(net.role==='host'&&net.started&&S&&S.mp&&run&&now-net.last>50&&!(net.ws&&net.ws.bufferedAmount>150000)){net.last=now;net.ts=now/1000;for(const r of S.rv)if(r.net)netSend({t:'st',to:r.slot,d:packSnap(r)})}
-  if(net.role==='guest'&&net.started&&now-net.last>50){
+  if(net.role==='host'&&net.started&&S&&S.mp&&run&&now-net.last>=33&&!(net.ws&&net.ws.bufferedAmount>150000)){net.last=now;net.ts=now/1000;for(const r of S.rv)if(r.net)netSend({t:'st',to:r.slot,d:packSnap(r)})}
+  if(net.role==='guest'&&net.started&&now-net.last>=33){
     net.last=now;
     let dx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),dy=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
     if(touch){dx=(touch.x-touch.ox)/45;dy=(touch.y-touch.oy)/45}
