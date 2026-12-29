@@ -38,8 +38,8 @@ input{font:inherit;color:var(--ink);background:var(--card);border:0;border-botto
 <div id="menu"></div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d'),menu=document.getElementById('menu');
-let W,H,S,mode=false,run=false,touch=null,keys={},last=0;
-function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+let W,H,S,mode=false,run=false,touch=null,keys={},last=0,dprMax=3,fa=0,fn=0,fs=0;
+function size(){const d=Math.min(devicePixelRatio||1,dprMax);W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',size);size();
 function best(v){try{if(v!==undefined)localStorage.setItem('best',v);return +localStorage.getItem('best')||0}catch(e){return 0}}
 const ARENA=650;
@@ -511,6 +511,7 @@ function draw(){
   const nd=S.ndr!==undefined?S.ndr:S.dr.length;if(nd){x.fillText('Droni: '+nd,16,ly);ly+=16}
   if(S.sh.r.on>0){x.fillText('Scudo attivo '+Math.ceil(S.sh.r.on)+' s',16,ly);ly+=16}
   if(S.lc.has){x.fillText('Scudo supremo: '+(S.lc.cur>0?S.lc.cur+' colpi':'ricarica '+Math.ceil(S.lc.cd)+' s'),16,ly);ly+=16}
+  if(net.role&&net.stat){x.textAlign='left';x.font='11px system-ui';x.fillStyle='#ffffff77';x.fillText('FPS '+net.stat.fps+(net.role==='guest'?' · pacchetti/s '+net.stat.pps+' · pausa max '+net.stat.gap+' ms':''),8,H-8)}
   if(S.inter){x.textAlign='center';x.font='800 20px system-ui';x.fillStyle='#ffd93b';x.fillText('Round concluso · '+Math.ceil(S.inter.left)+' s',W/2,H/2-70)}
   if(S.mp){x.textAlign='right';x.font='700 13px system-ui';x.fillStyle='#f3f0e6';x.fillText('In vita '+(S.rv.filter(r=>r.hp>0).length+(S.hp>0&&!S.ghost&&!S.spec?1:0))+'/'+(S.tot||4),W-16,122)}
   if(run){x.fillStyle='#0006';x.beginPath();x.arc(W-28,92,18,0,7);x.fill();x.fillStyle='#f3f0e6';x.fillRect(W-34,84,4,16);x.fillRect(W-26,84,4,16)}
@@ -580,7 +581,7 @@ function packSnap(rr){
   const near=(x,y,m)=>Math.abs(x-cx)<300+(m||0)&&Math.abs(y-cy)<520+(m||0);
   const hs=[],ds=[];
   all.forEach(p=>{const sl=p===S?0:p.slot;p.h.forEach(h=>{if(h.x!==undefined&&near(h.x,h.y,40))hs.push([h.x|0,h.y|0,ci(h.col),h.heal?1:0,sl])});p.dr.forEach(q=>{if(near(q.x,q.y,40))ds.push([q.x|0,q.y|0,sl])})});
-  return {tt:S.t,rd:S.round,k:S.kills,nx:S.next,rs:S.rstart,tot:S.tot,ni:S.inter?Math.ceil(Math.max(0,S.inter.left)):0,co:S.coop?1:0,P,hs,ds,
+  return {ts:net.ts||0,tt:S.t,rd:S.round,k:S.kills,nx:S.next,rs:S.rstart,tot:S.tot,ni:S.inter?Math.ceil(Math.max(0,S.inter.left)):0,co:S.coop?1:0,P,hs,ds,
     z:S.z.filter(z=>z.boss||near(z.x,z.y,40)).map(z=>{if(!z.id)z.id=++S.zid;return [z.x|0,z.y|0,z.r,(z.boss?1:0)|(z.fast?2:0)|(z.yellow?4:0)|(z.shoot?8:0),z.flash>0?1:0,z.hp|0,(z.max||0)|0,z.kind|0,z.skills?z.skills.join(''):'',z.id]}),
     b:S.b.filter(b=>near(b.x,b.y,60)).map(b=>[b.x|0,b.y|0,ci(b.col),Math.round(b.vx),Math.round(b.vy)]),
     eb:S.eb.filter(b=>near(b.x,b.y,60)).map(b=>[b.x|0,b.y|0,b.boom?1:0,Math.round(b.vx),Math.round(b.vy)]),
@@ -597,7 +598,9 @@ function localMv(){
 function unpackSnap(d){
   const me=d.P.find(p=>p[0]===net.you)||d.P[0];
   const alive=d.P.filter(p=>p[8]),cam=me[8]?me:(alive[0]||me),e=me[10]||[0,0,0,0,0,0,0,130,[0,0,0]];
-  const zp=net.zp||new Map(),pp=net.pp||new Map();
+  const zp=new Map(),pp=new Map();
+  if(S&&S.z){S.z.forEach(z=>zp.set(z.id,z));S.rv.forEach(r=>pp.set(r.slot,r))}
+  const dts=(d.ts||0)-(net.lastTs||0),okv=dts>.02&&dts<.3;net.lastTs=d.ts||0;
   // predizione del proprio movimento
   net.speed=e[7]||130;
   if(me[8]){
@@ -607,8 +610,8 @@ function unpackSnap(d){
   net.auth={x:me[1],y:me[2]};
   const old=S;
   S={inter:d.ni?{left:d.ni}:null,coop:!!d.co,mp:true,tot:d.tot||4,spec:!me[8],x:net.pred?net.pred.x:cam[1],y:net.pred?net.pred.y:cam[2],tx:cam[1],ty:cam[2],hp:me[3],max:me[4]||1,xp:me[6],need:me[7]||1,lv:me[5],t:d.tt,round:d.rd,kills:d.k,next:d.nx,rstart:d.rs,
-    rv:d.P.filter(p=>p[0]!==net.you).map(p=>{const q=p[10]||[0,0,0,0,0,0,0];const o=pp.get(p[0]);return {slot:p[0],x:o?o.x:p[1],y:o?o.y:p[2],tx:p[1],ty:p[2],hp:p[8]?Math.max(1,p[3]):0,max:p[4]||1,lv:p[5],name:p[9],col:COLS[p[0]],sc:q[0],lc:{cur:q[3]},sh:{r:{on:q[5]}}}}),
-    z:d.z.map(a=>{const o=zp.get(a[9]);return {id:a[9],x:o?o.x:a[0],y:o?o.y:a[1],tx:a[0],ty:a[1],r:a[2],boss:!!(a[3]&1),fast:!!(a[3]&2),yellow:!!(a[3]&4),shoot:!!(a[3]&8),flash:a[4],hp:a[5],max:a[6]||1,kind:a[7],skills:a[8]?a[8].split('').map(Number):[]}}),
+    rv:d.P.filter(p=>p[0]!==net.you).map(p=>{const q=p[10]||[0,0,0,0,0,0,0];const o=pp.get(p[0]);return {slot:p[0],x:o?o.x:p[1],y:o?o.y:p[2],tx:p[1],ty:p[2],vx:o&&okv?Math.max(-400,Math.min(400,(p[1]-o.tx)/dts)):0,vy:o&&okv?Math.max(-400,Math.min(400,(p[2]-o.ty)/dts)):0,hp:p[8]?Math.max(1,p[3]):0,max:p[4]||1,lv:p[5],name:p[9],col:COLS[p[0]],sc:q[0],lc:{cur:q[3]},sh:{r:{on:q[5]}}}}),
+    z:d.z.map(a=>{const o=zp.get(a[9]);return {id:a[9],x:o?o.x:a[0],y:o?o.y:a[1],tx:a[0],ty:a[1],vx:o&&okv?Math.max(-400,Math.min(400,(a[0]-o.tx)/dts)):0,vy:o&&okv?Math.max(-400,Math.min(400,(a[1]-o.ty)/dts)):0,r:a[2],boss:!!(a[3]&1),fast:!!(a[3]&2),yellow:!!(a[3]&4),shoot:!!(a[3]&8),flash:a[4],hp:a[5],max:a[6]||1,kind:a[7],skills:a[8]?a[8].split('').map(Number):[]}}),
     b:d.b.map(a=>({x:a[0],y:a[1],col:COLS[a[2]],vx:a[3]||0,vy:a[4]||0})),
     eb:d.eb.map(a=>({x:a[0],y:a[1],boom:a[2],vx:a[3]||0,vy:a[4]||0})),
     haz:d.h.map(a=>({x:a[0],y:a[1],r:a[2],t:a[3],slow:!!a[4],sx:a[5]===null?undefined:a[5],sy:a[6]})),
@@ -622,9 +625,9 @@ function unpackSnap(d){
 }
 function guestFrame(dt){
   if(!S||!S.rv||net.role!=='guest')return;
-  const k=1-Math.exp(-dt*22);
-  S.z.forEach(z=>{z.x+=(z.tx-z.x)*k;z.y+=(z.ty-z.y)*k});
-  S.rv.forEach(r=>{r.x+=(r.tx-r.x)*k;r.y+=(r.ty-r.y)*k});
+  const k=1-Math.exp(-dt*22),ex=Math.min(S.age||0,.2);S.age=(S.age||0)+dt;
+  S.z.forEach(z=>{z.x+=(z.tx+z.vx*ex-z.x)*k;z.y+=(z.ty+z.vy*ex-z.y)*k});
+  S.rv.forEach(r=>{r.x+=(r.tx+r.vx*ex-r.x)*k;r.y+=(r.ty+r.vy*ex-r.y)*k});
   S.b.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt});
   S.eb.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt});
   if(net.pred&&!S.spec){
@@ -636,11 +639,10 @@ function guestFrame(dt){
     S.h.forEach(h=>{if(h.own){h.x=h.bx+ox;h.y=h.by+oy}});
     S.dr.forEach(q=>{if(q.own){q.x=q.bx+ox;q.y=q.by+oy}});
   }else{S.x+=(S.tx-S.x)*k;S.y+=(S.ty-S.y)*k}
-  net.zp=new Map(S.z.map(z=>[z.id,z]));net.pp=new Map(S.rv.map(r=>[r.slot,r]));
 }
 function cdUpdate(){const e=document.getElementById('cd');if(e&&S&&S.inter)e.textContent=S.inter.left}
 function netTick(now){
-  if(net.role==='host'&&net.started&&S&&S.mp&&run&&now-net.last>50&&!(net.ws&&net.ws.bufferedAmount>150000)){net.last=now;for(const r of S.rv)if(r.net)netSend({t:'st',to:r.slot,d:packSnap(r)})}
+  if(net.role==='host'&&net.started&&S&&S.mp&&run&&now-net.last>50&&!(net.ws&&net.ws.bufferedAmount>150000)){net.last=now;net.ts=now/1000;for(const r of S.rv)if(r.net)netSend({t:'st',to:r.slot,d:packSnap(r)})}
   if(net.role==='guest'&&net.started&&now-net.last>50){
     net.last=now;
     let dx=(keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0),dy=(keys.ArrowDown?1:0)-(keys.ArrowUp?1:0);
@@ -683,7 +685,7 @@ function onMsg(m){
       }
     }
   }
-  else if(m.t==='st'){if(net.role==='guest'&&net.started&&m.d){unpackSnap(m.d);cdUpdate()}}
+  else if(m.t==='st'){if(net.role==='guest'&&net.started&&m.d){const t=performance.now();if(net.lastArr)net.gap=Math.max(net.gap||0,t-net.lastArr);net.lastArr=t;net.cnt=(net.cnt||0)+1;unpackSnap(m.d);cdUpdate()}}
   else if(m.t==='ev'){
     if(m.k==='cards'){
       const tok=m.tok;
@@ -739,7 +741,17 @@ function lobbyView(){
   btn('Esci','',home);
 }
 
-function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(run)step(dt);guestFrame(dt);draw();netTick(now);requestAnimationFrame(loop)}
+function loop(now){
+  const raw=(now-last)/1000,dt=Math.min(.05,raw);last=now;
+  if(raw<.5){fa+=raw;fn++;if(raw>.04)fs++}
+  if(fa>=2){
+    const avg=fa/fn;
+    net.stat={fps:Math.round(fn/fa),pps:Math.round((net.cnt||0)/fa),gap:Math.round(net.gap||0)};net.cnt=0;net.gap=0;
+    if(now>4000&&(avg>.026||fs/fn>.1)&&dprMax>1){dprMax=dprMax>2?2:(dprMax>1.5?1.5:1);size()}
+    fa=0;fn=0;fs=0;
+  }
+  if(run)step(dt);guestFrame(dt);draw();netTick(now);requestAnimationFrame(loop)
+}
 const qr=(new URLSearchParams(location.search).get('r')||'').toUpperCase();
 if(/^[A-Z]{4}$/.test(qr))joinScreen(qr);else home();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
